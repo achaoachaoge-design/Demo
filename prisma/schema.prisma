@@ -1,3 +1,4 @@
+
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
@@ -8,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 model User {
@@ -58,6 +59,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Session {
@@ -66,6 +68,8 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model VerificationToken {
@@ -121,6 +125,7 @@ model VideoLike {
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@unique([userId, videoId]) // 一个用户对同一个视频只能有一条记录
+  @@index([videoId])
 }
 
 model Favorite {
@@ -133,6 +138,7 @@ model Favorite {
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@unique([userId, videoId]) // 确保一个人只能收藏一次
+  @@index([videoId])
 }
 
 model WatchHistory {
@@ -145,6 +151,7 @@ model WatchHistory {
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@unique([userId, videoId])
+  @@index([videoId])
 }
 
 model Feedback {
@@ -165,11 +172,13 @@ model ChatMessage {
   id         String   @id @default(cuid())
   feedbackId String   // 关联到哪个聊天室
   sender     String   // 谁发的："user" 或 "admin"
-  senderName String?  // 🌟 新增：记录真实发送者名字（比如 "test@test.com" 或副管名字）
+  senderName String?  // 新增：记录真实发送者名字（比如 "test@test.com" 或副管名字）
   content    String   // 聊天的文字内容
   createdAt  DateTime @default(now())
 
   feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId])
 }
 
 // 评论模型
@@ -182,4 +191,7 @@ model Comment {
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId])
+  @@index([userId])
 }
