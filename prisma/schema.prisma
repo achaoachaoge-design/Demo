@@ -1,0 +1,185 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id               String    @id @default(cuid())
+  name             String?
+  email            String    @unique // 这里存的是用户名
+  contact          String?   // 用来存邮箱或手机号
+  securityQuestion String?   // 密保问题
+  securityAnswer   String?   // 密保答案
+  emailVerified    DateTime?
+  password         String?
+  image            String?
+  isBlocked        Boolean   @default(false) // 是否被封号
+  isAdmin          Boolean   @default(false) // 是否为管理员（包括超级管理员和副管理员）
+  lastLoginAt      DateTime? // 最后上线时间
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // 记录注册后开始免费试用的时间
+  trialStartedAt DateTime? 
+
+  accounts      Account[]
+  sessions      Session[]
+  subscription  Subscription?
+
+  // 反向关联
+  favorites      Favorite[]
+  watchHistories WatchHistory[]
+  likes          VideoLike[]
+  comments       Comment[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  status               String    // active, canceled, incomplete...
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Video {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  thumbnail   String?
+  videoUrl    String   
+  duration    Int?     
+  isPublished Boolean  @default(true)
+  category    String?  // 视频分类（比如 "科技", "娱乐"）
+  country     String?  
+  views       Int      @default(0) // 观看次数
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  favorites      Favorite[]
+  watchHistories WatchHistory[]
+  likes          VideoLike[]
+  comments       Comment[]
+}
+
+// 记录用户的点赞/踩
+model VideoLike {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  type      String   // "like" 或 "dislike"
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId]) // 一个用户对同一个视频只能有一条记录
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId]) // 确保一个人只能收藏一次
+}
+
+model WatchHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  watchedAt DateTime @default(now()) @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  content   String   // 用户填写的反馈内容
+  userEmail String   // 记录是谁发的
+  status    String   @default("pending") // 状态字段，默认未解决 ("pending" 或 "resolved")
+  reply     String?  // 管理员回复的内容
+  rating    Int?     // 用户的打分（1-10分）
+  userRead  Boolean  @default(false) // 记录用户是否已读（默认未读）
+  adminRead Boolean  @default(true)  // 记录管理员是否已读（默认已读，有新消息时改为 false）
+  createdAt DateTime @default(now())
+
+  messages  ChatMessage[] // 关联聊天记录
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  feedbackId String   // 关联到哪个聊天室
+  sender     String   // 谁发的："user" 或 "admin"
+  senderName String?  // 🌟 新增：记录真实发送者名字（比如 "test@test.com" 或副管名字）
+  content    String   // 聊天的文字内容
+  createdAt  DateTime @default(now())
+
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+}
+
+// 评论模型
+model Comment {
+  id        String   @id @default(cuid())
+  content   String   // 评论内容
+  userId    String   // 谁发的评论
+  videoId   String   // 在哪个视频下发的
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+}
