@@ -11,7 +11,6 @@ export async function POST(req: Request) {
 
     // 创建一个 Stripe 结账会话
     const checkoutSession = await stripe.checkout.sessions.create({
-      payment_method_types: ["card"],
       mode: "subscription", // 订阅模式
       customer_email: session.user.email,
       client_reference_id: session.user.id, // 🌟 加上这一行！把用户ID传给 Stripe
